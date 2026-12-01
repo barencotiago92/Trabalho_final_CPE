@@ -1,0 +1,46 @@
+{% extends 'base.html' %}
+
+{% block conteudo %}
+<div class="cabecalho-pagina">
+    <h2>Histórico de Movimentações (Auditoria)</h2>
+    <div class="filtros-rapidos">
+        <a href="{{ url_for('historico', tipo='TODOS') }}" class="{{ 'ativo' if tipo_filtro == 'TODOS' else '' }}">Todos</a>
+        <a href="{{ url_for('historico', tipo='ENTRADA') }}" class="{{ 'ativo' if tipo_filtro == 'ENTRADA' else '' }}">Entradas</a>
+        <a href="{{ url_for('historico', tipo='SAIDA') }}" class="{{ 'ativo' if tipo_filtro == 'SAIDA' else '' }}">Saídas</a>
+        <a href="{{ url_for('index') }}" class="btn-cancelar">Voltar</a>
+    </div>
+</div>
+
+<div class="tabela-box">
+    <table>
+        <thead>
+            <tr>
+                <th>Data / Hora</th>
+                <th>Tipo</th>
+                <th>Código / Produto</th>
+                <th>Quantidade</th>
+                <th>Observação / Motivo</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for mov in movimentacoes %}
+            <tr>
+                <td>{{ mov.data_hora.strftime('%d/%m/%Y %H:%M') }}</td>
+                <td>
+                    <span class="badge {{ 'classe-A' if mov.tipo == 'ENTRADA' else 'mov-saida' }}">
+                        {{ mov.tipo }}
+                    </span>
+                </td>
+                <td><strong>{{ mov.produto.codigo }}</strong> - {{ mov.produto.nome }}</td>
+                <td><strong>{{ '+' if mov.tipo == 'ENTRADA' else '-' }}{{ mov.quantidade }} un.</strong></td>
+                <td>{{ mov.motivo }}</td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="5" class="vazio">Nenhuma movimentação encontrada.</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

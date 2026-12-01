@@ -1,0 +1,53 @@
+{% extends 'base.html' %}
+
+{% block conteudo %}
+<div class="form-box">
+    <h2>{{ 'Editar Produto' if produto else 'Cadastrar Novo Produto' }}</h2>
+    
+    <form method="POST">
+        <div class="linha-dupla">
+            <div>
+                <label>Código (SKU)</label>
+                <input type="text" name="codigo" required placeholder="Ex: PRD-001" value="{{ produto.codigo if produto else '' }}">
+            </div>
+            <div>
+                <label>Categoria</label>
+                <input type="text" name="categoria" required placeholder="Ex: Bebidas, Limpeza" value="{{ produto.categoria if produto else '' }}">
+            </div>
+        </div>
+
+        <label>Nome do Produto</label>
+        <input type="text" name="nome" required value="{{ produto.nome if produto else '' }}">
+
+        <div class="linha-dupla">
+            <div>
+                <label>Quantidade Inicial</label>
+                <input type="number" name="qtd_atual" min="0" required {{ 'readonly' if produto else '' }} value="{{ produto.qtd_atual if produto else 0 }}">
+            </div>
+            <div>
+                <label>Estoque Mínimo (Alerta)</label>
+                <input type="number" name="qtd_minima" min="1" required value="{{ produto.qtd_minima if produto else 5 }}">
+            </div>
+        </div>
+
+        <div class="linha-dupla">
+            <div>
+                <label>Preço de Custo (R$)</label>
+                <input type="number" step="0.01" name="preco_custo" required value="{{ produto.preco_custo if produto else '' }}">
+            </div>
+            <div>
+                <label>Preço de Venda (R$)</label>
+                <input type="number" step="0.01" name="preco_venda" required value="{{ produto.preco_venda if produto else '' }}">
+            </div>
+        </div>
+
+        <label>Data de Validade (Opcional)</label>
+        <input type="date" name="validade" value="{{ produto.validade.strftime('%Y-%m-%d') if produto and produto.validade else '' }}">
+
+        <div class="botoes-form">
+            <button type="submit" class="btn-primario">Salvar Produto</button>
+            <a href="{{ url_for('index') }}" class="btn-cancelar">Cancelar</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

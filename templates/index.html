@@ -1,0 +1,169 @@
+{% extends 'base.html' %}
+
+{% block conteudo %}
+<section class="cards-resumo">
+    <div class="card">
+        <span>Itens em Estoque</span>
+        <strong>{{ total_itens }} un.</strong>
+    </div>
+    <div class="card">
+        <span>Custo do Estoque</span>
+        <strong>R$ {{ "%.2f"|format(valor_estoque) }}</strong>
+    </div>
+    <div class="card card-lucro">
+        <span>Lucro Acumulado</span>
+        <strong>R$ {{ "%.2f"|format(lucro_total) }}</strong>
+    </div>
+    <div class="card {{ 'card-alerta' if qtd_alertas > 0 else '' }}">
+        <span>Alertas de Reposição</span>
+        <strong>{{ qtd_alertas }} produto(s)</strong>
+    </div>
+</section>
+
+<section class="area-graficos">
+    <div class="box-grafico">
+        <h3>Distribuição Curva ABC</h3>
+        <div class="canvas-container">
+            <canvas id="graficoABC"></canvas>
+        </div>
+    </div>
+    <div class="box-grafico">
+        <h3>Top 5 Produtos por Faturamento (R$)</h3>
+        <div class="canvas-container">
+            <canvas id="graficoFaturamento"></canvas>
+        </div>
+    </div>
+</section>
+
+<section class="barra-controles">
+    <form method="GET" action="{{ url_for('index') }}" class="form-busca">
+        <input type="text" name="busca" placeholder="Buscar por nome, código SKU ou categoria..." value="{{ busca }}">
+        <button type="submit">Filtrar</button>
+    </form>
+
+    <div class="filtros-rapidos">
+        <a href="{{ url_for('index', status='todos') }}" class="{{ 'ativo' if filtro_status == 'todos' else '' }}">Todos</a>
+        <a href="{{ url_for('index', status='classe_a') }}" class="{{ 'ativo' if filtro_status == 'classe_a' else '' }}">Classe A</a>
+        <a href="{{ url_for('index', status='repor') }}" class="{{ 'ativo' if filtro_status == 'repor' else '' }}">Reposição</a>
+        <a href="{{ url_for('index', status='vencendo') }}" class="{{ 'ativo' if filtro_status == 'vencendo' else '' }}">Validade</a>
+    </div>
+</section>
+
+<div class="tabela-box">
+    <table>
+        <thead>
+            <tr>
+                <th>Cód. / Produto</th>
+                <th>Curva ABC</th>
+                <th>Estoque / Mín.</th>
+                <th>Venda (Margem)</th>
+                <th>Diagnóstico IA</th>
+                <th>Movimentar Estoque</th>
+                <th>Ações</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for item in produtos %}
+            {% set p = item.dados %}
+            <tr>
+                <td>
+                    <small class="sku">{{ p.codigo }}</small>
+                    <span class="cat-tag">{{ p.categoria }}</span><br>
+                    <strong>{{ p.nome }}</strong>
+                </td>
+                <td>
+                    <span class="badge classe-{{ item.classe_abc }}">
+                        Classe {{ item.classe_abc }}
+                    </span>
+                </td>
+                <td>
+                    <strong>{{ p.qtd_atual }}</strong> / {{ p.qtd_minima }}
+                    {% if item.previsao_dias is not none %}
+                        <br><small class="previsao">Dura ~{{ item.previsao_dias }}d</small>
+                    {% endif %}
+                </td>
+                <td>
+                    R$ {{ "%.2f"|format(p.preco_venda) }}<br>
+                    <small class="margem">{{ "%.0f"|format(p.margem_lucro()) }}% lucro</small>
+                </td>
+                <td>
+                    {% if item.prioridade == 'Crítica' %}
+                        <span class="status-critico">Zerado! Pedir +{{ item.sugestao_compra }}</span>
+                    {% elif item.prioridade == 'Atenção' %}
+                        <span class="status-baixo">Repor (+{{ item.sugestao_compra }} un.)</span>
+                    {% else %}
+                        <span class="status-ok">Estoque OK</span>
+                    {% endif %}
+
+                    {% if item.alerta_validade %}
+                        <br><span class="badge-validade">{{ item.alerta_validade }}</span>
+                    {% endif %}
+                </td>
+                <td>
+                    <form action="{{ url_for('movimentar_estoque', id=p.id) }}" method="POST" class="form-mov">
+                        <input type="number" name="quantidade" value="1" min="1" required title="Quantidade">
+                        <input type="text" name="motivo" placeholder="Obs. (opcional)" class="input-motivo">
+                        <button type="submit" name="tipo" value="ENTRADA" class="btn-entrada" title="Entrada de compra">+ Entrar</button>
+                        <button type="submit" name="tipo" value="SAIDA" class="btn-vender" title="Registrar venda">- Vender</button>
+                    </form>
+                </td>
+                <td class="acoes">
+                    <a href="{{ url_for('editar_produto', id=p.id) }}" class="btn-editar">Editar</a>
+                    <a href="{{ url_for('excluir_produto', id=p.id) }}" class="btn-excluir" onclick="return confirm('Excluir produto e histórico?')">X</a>
+                </td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="7" class="vazio">
+                    Nenhum produto encontrado.<br><br>
+                    <a href="{{ url_for('popular_demonstracao') }}" class="btn-primario">Carregar 8 Produtos de Demonstração</a>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+    const dadosABC = {{ qtd_abc | default([0, 0, 0]) | tojson }};
+    const nomesProdutos = {{ nomes_top | default([]) | tojson }};
+    const valoresFaturamento = {{ valores_top | default([]) | tojson }};
+
+    new Chart(document.getElementById('graficoABC'), {
+        type: 'doughnut',
+        data: {
+            labels: ['Classe A (Alta)', 'Classe B (Média)', 'Classe C (Baixa)'],
+            datasets: [{
+                data: dadosABC,
+                backgroundColor: ['#16a34a', '#eab308', '#94a3b8'],
+                borderWidth: 1
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { position: 'bottom' } }
+        }
+    });
+
+    new Chart(document.getElementById('graficoFaturamento'), {
+        type: 'bar',
+        data: {
+            labels: nomesProdutos,
+            datasets: [{
+                label: 'Faturamento (R$)',
+                data: valoresFaturamento,
+                backgroundColor: '#0284c7',
+                borderRadius: 5
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: { y: { beginAtZero: true } }
+        }
+    });
+</script>
+{% endblock %}
